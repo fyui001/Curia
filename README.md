@@ -122,6 +122,10 @@ Each project declares its specifics in `src/{project}/CLAUDE.md`:
 | **Docker Config** | Container names, execution methods |
 | **UI Hostname** | Frontend access URL (direct localhost access is blocked by hooks) |
 | **Implementation Phases** | Domain order and phase plan |
+| **Screen Verification** | How to log in, and which browser tool to use when checking screens |
+| **Conventions** | Rules for code comments, and the language and shape of commit messages and pull requests |
+| **Findings** | Where review and QA findings are recorded (GitHub issues or local documents) |
+| **Design System and Manuals** | Where the design system, specs and business manuals live |
 
 ## Hooks
 

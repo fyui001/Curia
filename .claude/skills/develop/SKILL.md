@@ -53,8 +53,8 @@ The agent knows only what the brief says. Give it:
   project's `CLAUDE.md` and `CLAUDE.local.md` word for word; a paraphrase comes back as a paraphrase
 - what done looks like: which commands pass, which pull request exists
 
-Run at most two or three implementers at once, each in its own worktree. When one finishes, remove
-its worktree and anything else it created once the branch is merged.
+Give each implementer its own worktree. Once its branch is merged, remove the worktree and
+anything else the agent created.
 
 ## What every change must satisfy
 

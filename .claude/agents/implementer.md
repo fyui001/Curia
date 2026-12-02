@@ -34,13 +34,12 @@ agents working side by side would swap each other's changes. Commit instead.
 
 - Write the failing test first, then the code that makes it pass. When the task has business
   rules with ids, put the id in the name of the test that covers it.
-- Run every command named in the project's "CI Commands" section before you report. Run the unit
-  tests of every project you touched in full, not only the tests near your change; tests that
-  check lists and layouts across the whole project fail on changes that look unrelated.
+- Run every command named in the project's "CI Commands" section before you report, over the
+  scope the project's `CLAUDE.md` gives for it.
 - Wait for builds and tests in the foreground until they finish. Stopping while one is still
   running wakes the main session for nothing.
-- Commit once per coherent step and push after each commit, so nothing is lost if the machine
-  restarts.
+- Commit once per coherent step and push after each commit, so the work does not live only in
+  your worktree.
 - Keep the change to what the task asks. Report anything else you notice instead of fixing it.
 - Do not change a test's expectation, or the product code, just to make a test pass. A correct
   test that fails is a defect you found: report it.

@@ -1,23 +1,15 @@
 # {Project} {Portal} Engineer QA Report
 
 ## Review Date: YYYY-MM-DD
-## Reviewers: Plugin (pr-review-toolkit + code-review) + Tech Lead
+## Reviewers: /code-review + Tech Lead
 
-## 1. Plugin Review Summary
+## 1. Code Review Summary
 
-### pr-review-toolkit Results
-| Agent | Findings | Critical/High |
+| Area | Findings | Critical/High |
 |---|---|---|
-| Test coverage | | |
-| Silent failures | | |
-| Type design | | |
-| Code quality | | |
-| Code simplification | | |
-
-### code-review Results
-- CLAUDE.md compliance: (OK / issues)
-- Git history analysis: (OK / issues)
-- Bug detection: (count, confidence ≥ 80 only)
+| Bugs | | |
+| CLAUDE.md compliance | | |
+| Tests of business rules | | |
 
 ## 2. Security Review (Tech Lead)
 

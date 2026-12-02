@@ -13,11 +13,12 @@ Curia/
 │   ├── settings.json          # Shared settings (permissions + plugins + hooks)
 │   ├── settings.local.json    # Local overrides (gitignored)
 │   ├── agents/                # Custom agent definitions
-│   │   ├── pdm.md             # PdM (business judgment, acceptance testing)
-│   │   └── tech-lead.md       # Tech Lead (security, API, business logic)
+│   │   ├── implementer.md     # Builds one approved task
+│   │   ├── pdm.md             # PdM (user value, acceptance of real screens)
+│   │   └── tech-lead.md       # Tech Lead (review against the requirements)
 │   └── skills/                # Process definitions
 │       ├── requirements/SKILL.md
-│       ├── develop/SKILL.md
+│       ├── develop/           # SKILL.md, walk-the-screen.md
 │       ├── acceptance/SKILL.md
 │       └── qa/SKILL.md        # Ad-hoc execution (outside main process)
 ├── docs/
@@ -88,88 +89,56 @@ than untracked, stop and untrack it before committing.
 | **Docker Config** | Container names, execution methods |
 | **UI Hostname** | Frontend access URL (direct localhost access blocked by hooks) |
 | **Implementation Phases** | Domain order and phase plan |
+| **Screen Verification** | How to log in, and which browser tool to use when checking screens |
+| **Conventions** | Rules for code comments, and the language and shape of commit messages and pull requests |
+| **Findings** | Where review and QA findings are recorded (GitHub issues or local documents) |
+| **Design System and Manuals** | Where the design system, specs and business manuals live |
 
-## Plugin-First Architecture
+## How Work Is Divided
 
-Plugins are the primary actors in Curia's development. Custom agents only cover areas that plugins cannot.
+The main session talks with the user, settles requirements and design, reviews diffs and checks
+the running application. It writes a change itself when the change sits in one repository and
+builds and tests in a few minutes.
 
-### Plugins (Primary)
+Work whose build and tests run long, that spans several pull requests, or that runs alongside
+other work goes to the `implementer` agent. Handing work to an agent keeps long output out of the
+conversation and lets tasks run side by side; it does not make the result better, and it costs
+tokens and a briefing, so small changes stay in the main session.
 
-| Plugin | Type | Role | Phase |
-|---|---|---|---|
-| `feature-dev:feature-dev` | Skill | **Guided development** — analysis → design → implementation → quality review. Automatically launches code-explorer/code-architect/code-reviewer | Development |
-| `feature-dev:code-explorer` | SubAgent | Codebase exploration — execution path tracing, architecture layer mapping, dependency analysis (read-only) | Requirements, QA |
-| `feature-dev:code-architect` | SubAgent | Architecture design — existing pattern analysis → implementation blueprints (read-only) | Requirements |
-| `feature-dev:code-reviewer` | SubAgent | Code review — bugs, logic errors, quality checks, confidence ≥ 80 only (read-only) | Review, QA |
-| `pr-review-toolkit:review-pr` | Skill | **Comprehensive PR review** — 6 specialized agents (test quality/silent failures/type design/comments/code quality/simplification) in parallel | Review, QA |
-| `code-review:code-review` | Skill | **GitHub PR auto-review** — 5 parallel agents, confidence ≥ 80 comments only | Review |
-| `frontend-design:frontend-design` | Skill | **Design-quality frontend implementation** — production-grade pages and UI components | Development (frontend) |
-| `security-guidance` | Hook | **Auto security detection** — blocks XSS, command injection, etc. on Edit/Write. Supplements Tech Lead's manual review | All phases (automatic) |
+### Agents
 
-### Custom Agents (Complementary)
-
-Only areas **not covered** by plugins are handled by custom agents.
-
-| Agent | Role | Why plugins can't cover this |
+| Agent | Does | Started from |
 |---|---|---|
-| **PdM** | Business value judgment, acceptance testing (Playwright MCP), UI/UX review | Business domain knowledge and user value assessment are not in plugins |
-| **Tech Lead** | Security review (OWASP), API integration verification (curl), business logic consistency | Security judgment, real API execution, and domain-specific logic verification are not in plugins |
+| `implementer` | Builds one approved task: tests first, code, the project's CI commands, a pull request | `/develop` |
+| `tech-lead` | Reviews against the requirements: authorization and business rules, the API as it really responds, tests of the business rules | `/requirements`, `/develop`, `/qa` |
+| `pdm` | Judges from the user's side: value and scope in requirements, hands-on acceptance of real screens | `/requirements`, `/acceptance`, `/qa` |
 
-**Note**: The team leader role (process control, task assignment, integrated verdict) is embedded in each skill (`/develop`, etc.). No dedicated agent is defined.
+Wide searches of a codebase go to the built-in Explore agent.
 
-### Workflow
+### Review and Plugins
 
-```
-/requirements:
-  code-explorer (parallel) + code-architect (design) // PdM (business) → TechLead (supplement) → consensus
-
-/develop:
-  [New feature]  feature-dev:feature-dev (analysis → design → implementation → quality review)
-  [New UI]       frontend-design:frontend-design (design-quality frontend)
-  [Bug fix]      code-explorer (root cause) → fix → code-reviewer (quality)
-  → pr-review-toolkit:review-pr + code-review:code-review (PR review)
-  → TechLead (security / API / business logic)
-  → Skill integrates verdict and merges
-
-/acceptance:
-  PdM (Playwright MCP screen testing + UI/UX review)
-
-/qa (ad-hoc):
-  PdM (full-screen verification) + pr-review-toolkit (code quality) + TechLead (security/business)
-```
-
-## Team Composition
-
-| Role | Type | Responsibility |
+| Tool | Kind | Role |
 |---|---|---|
-| PdM | Agent | Stakeholder. Final judgment on business requirements and acceptance criteria |
-| Tech Lead | Agent | Security, API integration, business logic review. Supplements plugin results |
-| Team Leader | Embedded in Skills | Process control and integrated verdict. Handled by skills (`/develop`, etc.) |
+| `/code-review` | Built-in skill | Reviews a diff or pull request from a fresh context for bugs and breaches of `CLAUDE.md`; effort is chosen to fit the change |
+| `security-guidance` | Plugin (hooks) | Pattern warnings on edit, a diff review at the end of a turn, a review on commit and push. It reports and does not block |
+| `frontend-design:frontend-design` | Plugin skill | Design direction for a new UI that has no design system or spec to follow |
 
-Implementation is handled by the `feature-dev:feature-dev` plugin. No custom "engineer agent" is defined.
-
-### Agent Definitions
-
-- `.claude/agents/pdm.md` — PdM
-- `.claude/agents/tech-lead.md` — Tech Lead
-
-## Development Process (3-Phase Structure)
+## Development Process
 
 ```
 /requirements → /develop → /acceptance
 ```
 
-**Phase skipping is prohibited. Merging before acceptance testing is prohibited.**
+Each phase produces what the next one works from, so a domain goes through all three in order.
 
-### Critical Rules
-
-- **Skills do not implement or investigate themselves.** Delegate to plugins and agents
-- **Do not proceed to the next domain until PR merge is complete** (one-domain-at-a-time rule)
-- **Do not leave CI red.** Fix immediately
-- **Merge after acceptance testing.** Merging before acceptance is prohibited
-- **Commit frequently.** One feature per commit. No large commits
-- **Run all commands inside Docker containers** (follow Docker config in project CLAUDE.md)
-- **TDD required.** No implementation without tests
+- The user approves the requirements before development starts
+- Tests are written before the code they cover
+- CI stays green; a red run is fixed before other work continues
+- One feature per commit and per pull request, always on a branch
+- Commands run the way the project's `CLAUDE.md` says, usually inside its containers
+- A pull request merges when CI is green and the review findings are settled; a change the user
+  can see is shown to the user on the running application before it merges
+- A domain is finished when acceptance passes, and the next domain starts after that
 
 ## Docs Operation
 
@@ -180,7 +149,7 @@ Implementation is handled by the `feature-dev:feature-dev` plugin. No custom "en
 
 ### Screenshot Save Convention
 
-**Saving Playwright MCP screenshots to the repository root is prohibited.** Always save to the following paths:
+Screenshots are never saved to the repository root, where they end up committed by accident. Save them to the following paths:
 
 | Phase | Path |
 |---|---|

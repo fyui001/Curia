@@ -1,91 +1,68 @@
 ---
 name: requirements
-description: Run the requirements phase for a domain — parallel code-explorer/code-architect analysis + Tech Lead edge-case supplementation + PdM business judgment, producing requirements/tasks/business-rules docs. Invoke with /requirements <project> <domain>.
+description: Run the requirements phase for a domain — learn how the feature will be used from the user, read the existing code, and produce requirements, business rules and a task list for the user to approve. Invoke with /requirements <project> <domain>.
+argument-hint: <project> <domain>
 ---
 
-# Requirements Definition Skill
+# Requirements
 
-## Description
-Launch the requirements definition phase. Integrate existing system analysis by plugins (code-explorer / code-architect) with PdM's business judgment to produce requirements documents.
+Settle what will be built before anyone builds it. The output is a set of documents the user has
+approved; `/develop` builds from them and `/acceptance` checks against them.
 
-## Usage
-```
-/requirements <project> <domain>
-```
-
-### Examples
 ```
 /requirements MyProject user
 /requirements MyProject billing
 ```
 
-## Instructions
+## Before starting
 
-When this skill is invoked, start the requirements definition phase.
+- Read `src/{project}/CLAUDE.md`, and `CLAUDE.local.md` beside it if it exists. Where they overlap,
+  follow `CLAUDE.local.md`.
+- Find the domain in the project's "Implementation Phases" and check that the domains it depends
+  on already have requirements under `docs/generated/{project}/requirements/`.
 
-### Step 0: Load Project Information
+## Ask the user first
 
-1. Read `src/{project}/CLAUDE.md` — and `src/{project}/CLAUDE.local.md` if it exists — to understand the tech stack, directory structure, reference projects, and existing system information. When both exist, `CLAUDE.local.md` is authoritative
-2. Check the target domain's position and dependencies from the "Implementation Phases" section in the project CLAUDE.md
-3. Verify whether prerequisite domains have been defined in `docs/generated/{project}/requirements/`
-4. Create the `docs/generated/{project}/requirements/{domain}/` directory
+For a new feature, ask the user how it will be used before designing anything: who uses it, in
+which situation, what they do today, what is out of scope. An agent can read code and manuals, but
+it can only guess at use, and a guess written into a requirements document gets built. Ask the
+questions whose answers change the design, in one round, in plain words.
 
-### Step 1: Existing System Analysis via code-explorer (Parallel)
+Skip this only when the domain reproduces an existing system whose behavior is the specification.
 
-Launch 2-3 `feature-dev:code-explorer` SubAgents in parallel via the Agent tool, analyzing the existing system from different perspectives:
+## Learn the ground
 
-```
-Agent(subagent_type="feature-dev:code-explorer", prompt="...")  # Explorer A: Business logic & data flow
-Agent(subagent_type="feature-dev:code-explorer", prompt="...")  # Explorer B: Related domains, screen structure, Views
-Agent(subagent_type="feature-dev:code-explorer", prompt="...")  # Explorer C: Auth & permissions (when needed)
-```
+Read the existing code the domain touches: the data it uses, the flows around it, the patterns
+similar features follow, the permissions involved. Read it in the main session when the area is
+small. When the domain spans several areas of a large codebase, run the built-in Explore agent on
+each area in parallel and read the files it points to.
 
-Each Explorer returns a list of important files (5-10) and an analysis summary.
+Then, where they add something:
 
-### Step 2: Architecture Analysis via code-architect
+- Start the `pdm` agent to read the business manuals and report the purpose of each feature, a
+  proposed scope and priority, and acceptance criteria that can be checked on a screen.
+- Start the `tech-lead` agent to report what the draft leaves undecided: edge cases in the
+  business rules, dependencies on other domains, constraints of the existing system.
 
-Launch a `feature-dev:code-architect` SubAgent via the Agent tool to extract:
+A small domain with no manuals and no existing system needs neither.
 
-```
-Agent(subagent_type="feature-dev:code-architect", prompt="...")
-```
+## Write the documents
 
-- Architecture blueprint for the implementation target
-- List of files to create/modify
-- Data flow
-- Pattern mapping with reference projects
+Write from what was read and what the user said. Mark anything inferred as an open question
+instead of stating it as a requirement. Use the templates in `docs/templates/`:
 
-### Step 3: Supplementation & Verification by Tech Lead
+- `docs/generated/{project}/requirements/{domain}/requirements.md`
+- `docs/generated/{project}/requirements/{domain}/tasks.md` — tasks small enough for one pull
+  request each, in dependency order
+- `docs/generated/{project}/requirements/{domain}/business-rules.md` — only when the domain has
+  rules worth their own ids (calculations, state machines, permission matrices); otherwise the
+  rules live in `requirements.md`
 
-After receiving Explorer / Architect results, launch the Tech Lead agent (`.claude/agents/tech-lead.md`) to supplement:
+Include the design decisions `/develop` will need: the data model, the endpoints and their
+shapes, the files and layers involved, the patterns to follow. Deciding these here, with the user
+present, is cheaper than a review round later.
 
-- Comprehensively extract business rule edge cases (month-end dates, null tolerance, permission boundaries)
-- External dependencies (relationships with other domains)
-- Business-specific constraints that plugins miss
+## Approval
 
-### Step 4: PdM — Business Judgment (Parallel with Steps 1-2)
-
-In parallel with Steps 1-2, launch the PdM agent (`.claude/agents/pdm.md`) (Step 3 depends on Steps 1-2 results, so it runs after):
-
-- Read the relevant domain information from business manuals
-- Organize business value and purpose
-- Draft user story outlines
-
-### Step 5: Consensus & Requirements Document Creation
-
-Integrate all results from Steps 1-2, Step 3 (TechLead), and Step 4 (PdM), then create the following documents based on `docs/templates/` templates:
-
-- `docs/generated/{project}/requirements/{domain}/requirements.md` — Requirements document
-- `docs/generated/{project}/requirements/{domain}/tasks.md` — Task list
-- `docs/generated/{project}/requirements/{domain}/business-rules.md` — Business rules (**optional**: only create when the domain has complex rules such as calculations, state machines, or permission matrices. For simple CRUD domains, include rules inline in requirements.md)
-
-### Step 6: User Approval
-
-Present the requirements documents to the user and await approval.
-Address any revisions, then mark as complete upon approval.
-
-## Notes
-
-- Plugin analysis results are **fact-based**. Do not write requirements based on speculation
-- Tech Lead should focus on supplementing edge cases that plugins miss
-- PdM determines scope and priority from a business value perspective
+Present the documents to the user, with the open questions first. Revise until the user approves.
+The phase is complete at approval, and `/develop` does not start before it.

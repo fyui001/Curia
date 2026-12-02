@@ -28,16 +28,14 @@
       "mcp__playwright__browser_install",
       "Skill(update-config)",
       "Skill(update-config:*)",
-      "Skill(code-review:code-review)",
-      "Skill(code-review:code-review:*)",
-      "Skill(pr-review-toolkit:review-pr)",
-      "Skill(pr-review-toolkit:review-pr:*)"
+      "Skill(code-review)",
+      "Skill(code-review:*)"
     ]
   },
   "enabledPlugins": {
     "frontend-design@claude-plugins-official": true,
-    "feature-dev@claude-plugins-official": true,
-    "code-review@claude-plugins-official": true,
+    "feature-dev@claude-plugins-official": false,
+    "code-review@claude-plugins-official": false,
     "github@claude-plugins-official": true,
     "playwright@claude-plugins-official": true,
     "claude-md-management@claude-plugins-official": true,
@@ -50,7 +48,7 @@
     "typescript-lsp@claude-plugins-official": true,
     "php-lsp@claude-plugins-official": true,
     "sentry@claude-plugins-official": true,
-    "pr-review-toolkit@claude-plugins-official": true
+    "pr-review-toolkit@claude-plugins-official": false
   },
   "hooks": {
     "PreToolUse": [
@@ -62,12 +60,6 @@
             "command": "python3 -c \"import sys,json,re; d=json.load(sys.stdin); cmd=d.get('tool_input',{}).get('command',''); print(json.dumps({'decision':'block','reason':'Direct access to localhost:<port> is prohibited. Use the UI hostname defined in the project CLAUDE.md.'}) if re.search(r'localhost:\\d{4,5}',cmd) else json.dumps({'continue':True}))\"",
             "timeout": 5,
             "statusMessage": "Checking localhost access..."
-          },
-          {
-            "type": "command",
-            "command": "python3 -c \"import sys,json,re; d=json.load(sys.stdin); cmd=d.get('tool_input',{}).get('command',''); print(json.dumps({'hookSpecificOutput':{'hookEventName':'PreToolUse','additionalContext':'[Visual Check] When committing frontend UI changes, you must first verify with Playwright MCP screenshots that everything looks correct. Abort the commit if not verified.'}}) if re.search(r'git\\s+commit', cmd) else json.dumps({'continue':True}))\"",
-            "timeout": 5,
-            "statusMessage": "Pre-commit visual check..."
           },
           {
             "type": "command",

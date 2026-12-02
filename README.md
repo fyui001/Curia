@@ -32,6 +32,7 @@ Curia/
 │   ├── settings.json          # Shared settings (permissions + plugins + hooks)
 │   ├── settings.local.json    # Local overrides (gitignored)
 │   ├── agents/                # Custom agent definitions
+│   │   ├── implementer.md     # Builds one approved task
 │   │   ├── pdm.md             # PdM (Product Manager)
 │   │   └── tech-lead.md       # Tech Lead
 │   └── skills/                # Process definitions (slash commands)
@@ -47,69 +48,64 @@ Curia/
 └── README.md
 ```
 
-## Plugin-First Architecture
+## How Work Is Divided
 
-Plugins are the primary actors. Custom agents only cover areas that plugins cannot.
+The main session talks with the user, settles requirements and design, reviews diffs and checks
+the running application. It writes small changes itself. Work whose build and tests run long, that
+spans several pull requests, or that runs alongside other work goes to the `implementer` agent.
 
-### Plugins (Primary)
+### Agents
 
-| Plugin | Type | Role | Phase |
-|---|---|---|---|
-| `feature-dev:feature-dev` | Skill | Guided development — analysis → design → implementation → quality review | Development |
-| `feature-dev:code-explorer` | SubAgent | Codebase exploration — execution path tracing, architecture mapping (read-only) | Requirements, QA |
-| `feature-dev:code-architect` | SubAgent | Architecture design — pattern analysis → implementation blueprints (read-only) | Requirements |
-| `feature-dev:code-reviewer` | SubAgent | Code review — bugs, logic errors, quality checks, confidence ≥ 80 only (read-only) | Review, QA |
-| `pr-review-toolkit:review-pr` | Skill | Comprehensive PR review — 6 specialized agents in parallel | Review, QA |
-| `code-review:code-review` | Skill | GitHub PR auto-review — confidence ≥ 80 comments only | Review |
-| `frontend-design:frontend-design` | Skill | Design-quality frontend implementation for new pages/components | Development (frontend) |
-| `security-guidance` | Hook | Auto-detect XSS, command injection, etc. on Edit/Write | All phases (automatic) |
+| Agent | Does |
+|---|---|
+| `implementer` | Builds one approved task: tests first, code, the project's CI commands, a pull request |
+| `tech-lead` | Reviews against the requirements: authorization and business rules, the API as it really responds, tests of the business rules |
+| `pdm` | Judges from the user's side: value and scope in requirements, hands-on acceptance of real screens |
 
-### Custom Agents (Complementary)
+### Review and Plugins
 
-| Agent | Role | Why plugins can't cover this |
+| Tool | Kind | Role |
 |---|---|---|
-| **PdM** | Business value judgment, acceptance testing (Playwright MCP), UI/UX review | Business domain knowledge and user value assessment |
-| **Tech Lead** | Security review (OWASP), API integration verification (curl), business logic consistency | Security judgment, real API execution, domain-specific logic |
-
-**Note**: The team leader role (process control, task assignment, integrated verdict) is embedded in each skill (`/develop`, etc.). No dedicated agent is defined.
+| `/code-review` | Built-in skill | Reviews a diff or pull request from a fresh context for bugs and breaches of `CLAUDE.md` |
+| `security-guidance` | Plugin (hooks) | Pattern warnings on edit, a diff review at the end of a turn, a review on commit and push |
+| `frontend-design:frontend-design` | Plugin skill | Design direction for a new UI that has no design system or spec to follow |
 
 ## Development Process
 
-3-phase structure for all domains:
+Every domain goes through three phases in order:
 
 ```
-/requirements <project> <domain>  →  Requirements definition
-/develop <project> <domain>       →  Development + review + merge
-/acceptance <project> <domain>    →  Acceptance testing by PdM
+/requirements <project> <domain>  →  Requirements, approved by the user
+/develop <project> <domain>       →  Implementation, verification, review, merge
+/acceptance <project> <domain>    →  Acceptance on real screens by PdM
 ```
 
 Ad-hoc QA (outside the main process):
 
 ```
-/qa <project> <portal>            →  Full-screen verification + code quality review
+/qa <project> <portal>            →  Every screen used by hand + code review
 ```
-
-**Phase skipping is prohibited. Merging before acceptance testing is prohibited.**
 
 ## Workflow
 
 ```
 /requirements:
-  code-explorer (parallel) + code-architect (design) // PdM (business) → TechLead (supplement) → consensus
+  ask the user how the feature will be used → read the existing code
+  → PdM (value, scope, acceptance criteria) and Tech Lead (edge cases), where they add something
+  → documents → user approval
 
 /develop:
-  [New feature] feature-dev:feature-dev (analysis → design → implementation → quality review)
-  [New UI]      frontend-design:frontend-design (design-quality frontend)
-  [Bug fix]     code-explorer (root cause) → fix → code-reviewer (quality)
-  → pr-review-toolkit:review-pr + code-review:code-review (PR review)
-  → TechLead (security / API / business logic)
-  → Skill integrates verdict and merges
+  small change: the main session writes it
+  long or parallel work: the implementer agent writes it in its own worktree
+  → CI commands → walk the screen (UI changes)
+  → /code-review, and Tech Lead when endpoints, permissions or business rules are touched
+  → merge
 
 /acceptance:
-  PdM (Playwright MCP screen testing + UI/UX review)
+  PdM (acceptance criteria and UI/UX on the running application) → fix → re-test → approval
 
 /qa (ad-hoc):
-  PdM (full-screen verification) + pr-review-toolkit (code quality) + TechLead (security/business)
+  PdM (every screen) alongside /code-review and Tech Lead → combined, prioritized findings
 ```
 
 ## Project CLAUDE.md
@@ -126,15 +122,18 @@ Each project declares its specifics in `src/{project}/CLAUDE.md`:
 | **Docker Config** | Container names, execution methods |
 | **UI Hostname** | Frontend access URL (direct localhost access is blocked by hooks) |
 | **Implementation Phases** | Domain order and phase plan |
+| **Screen Verification** | How to log in, and which browser tool to use when checking screens |
+| **Conventions** | Rules for code comments, and the language and shape of commit messages and pull requests |
+| **Findings** | Where review and QA findings are recorded (GitHub issues or local documents) |
+| **Design System and Manuals** | Where the design system, specs and business manuals live |
 
 ## Hooks
 
 | Hook | Matcher | Behavior |
 |---|---|---|
 | localhost block | `Bash`, `Playwright navigate` | Block direct `localhost:<port>` access. Use project CLAUDE.md UI hostname |
-| Pre-commit UI check | `Bash` (git commit) | Remind to verify UI with Playwright MCP before committing |
 | Secret file guard | `Bash` (git add) | Block staging of `.env`, `credentials`, `secrets` files |
 | Force push block | `Bash` (git push) | Block `git push --force` / `-f` |
 | Main branch guard | `Bash` (git push) | Block direct push to `main` / `master` |
 | Screenshot path guard | `Playwright screenshot` | Block saving screenshots outside `docs/generated/` |
-| Security patterns | `Edit`, `Write` | Auto-detect XSS, command injection, unsafe deserialization (via `security-guidance` plugin) |
+| Security review | `Edit`, `Write`, turn end, commit, push | Pattern warnings and diff reviews (via `security-guidance` plugin); reports, does not block |
